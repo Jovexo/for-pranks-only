@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ru" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hacked by Fsociety // СИСТЕМА</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #020303;
+      color: #00ff55;
+      font-family: "Courier New", Consolas, monospace;
+      overflow: hidden;
+      position: relative;
+    }
+    canvas#matrix {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      opacity: 0.78;
+      pointer-events: none;
+    }
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at center, rgba(0, 0, 0, 0.12) 20%, rgba(0, 0, 0, 0.9) 100%),
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.03) 0px,
+          rgba(255, 255, 255, 0.03) 1px,
+          transparent 2px,
+          transparent 4px
+        );
+    }
+    .hud {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      pointer-events: none;
+    }
+    .flags {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 12px;
+      align-items: center;
+      justify-content: center;
+    }
+    .flag-card {
+      background: rgba(8, 10, 12, 0.9);
+      border: 1px solid rgba(255, 30, 56, 0.65);
+      box-shadow: 0 0 20px rgba(255, 20, 40, 0.3);
+      border-radius: 4px;
+      padding: 6px;
+    }
+    .flag-card span {
+      display: block;
+      margin-top: 4px;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      color: #ff6677;
+    }
+    h1 {
+      margin: 4px 0 10px;
+      font-size: clamp(2.1rem, 5.2vw, 3.8rem);
+      color: #ff1e38;
+      letter-spacing: 3px;
+      text-shadow:
+        0 0 14px rgba(255, 25, 50, 0.95),
+        0 0 36px rgba(255, 0, 30, 0.5);
+    }
+    .status-bar {
+      max-width: 760px;
+      width: 100%;
+      background: rgba(5, 8, 10, 0.88);
+      border: 1px solid rgba(0, 255, 85, 0.5);
+      padding: 12px 16px;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: #c8ffd9;
+    }
+    .msg-box {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 305px;
+      background: rgba(7, 9, 12, 0.96);
+      color: #e6f7ec;
+      border: 1px solid #ff1e38;
+      box-shadow: 0 0 22px rgba(255, 30, 56, 0.4);
+      border-radius: 3px;
+      z-index: 40;
+      overflow: hidden;
+      font-size: 11.5px;
+      will-change: transform;
+    }
+    .msg-head {
+      background: #960016;
+      color: #fff;
+      padding: 4px 8px;
+      font-weight: bold;
+      font-size: 10.5px;
+      letter-spacing: 0.8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .msg-x {
+      background: transparent;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      padding: 0 4px;
+    }
+    .msg-body {
+      padding: 9px 11px;
+      line-height: 1.5;
+      white-space: pre-line;
+      color: #d2ffe2;
+    }
+    .screen-jitter {
+      animation: jitterFast 0.07s infinite;
+    }
+    @keyframes jitterFast {
+      0% { transform: translate(3px, -2px); }
+      25% { transform: translate(-3px, 2px); }
+      50% { transform: translate(2px, 3px); }
+      75% { transform: translate(-2px, -3px); }
+      100% { transform: translate(3px, 1px); }
+    }
+  </style>
+</head>
+<body id="appRoot">
+  <canvas id="matrix"></canvas>
+  <div class="scanlines"></div>
+
+  <div class="hud">
+    <div class="flags">
+      <div class="flag-card">
+        <svg width="104" height="64" viewBox="0 0 9 6" aria-label="Флаг России">
+          <rect width="9" height="2" y="0" fill="#ffffff" />
+          <rect width="9" height="2" y="2" fill="#0039a6" />
+          <rect width="9" height="2" y="4" fill="#d52b1e" />
+        </svg>
+        <span>РОССИЯ // RU</span>
+      </div>
+
+      <div class="flag-card">
+        <svg width="104" height="64" viewBox="0 0 12 6" aria-label="Флаг Палестины">
+          <rect width="12" height="2" y="0" fill="#000000" />
+          <rect width="12" height="2" y="2" fill="#ffffff" />
+          <rect width="12" height="2" y="4" fill="#007a3d" />
+          <polygon points="0,0 4.5,3 0,6" fill="#ce1126" />
+        </svg>
+        <span>ПАЛЕСТИНА // PS</span>
+      </div>
+    </div>
+
+    <h1>Hacked by Fsociety</h1>
+
+    <div class="status-bar">
+      <div><strong>[СИМУЛЯТОР ВЫСОКОСКОРОСТНЫХ ОКОН И СИГНАЛОВ // FSOCIETY]</strong></div>
+      <div>Учебная демонстрация динамических сообщений, случайных сетевых параметров и совмещённого сигнала тревоги.</div>
+    </div>
+  </div>
+
+  <script>
+    // 1. خلفية Matrix عالية الوضوح
+    const canvas = document.getElementById("matrix");
+    const ctx = canvas.getContext("2d");
+    const matrixChars = "0123456789ABCDEFЖЗИЙКЛМНОПРСТУФХЦЧШЩЭЮЯ#$%&*+<>?/|~";
+    let drops = [];
+
+    function initMatrix() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const fontSize = 14;
+      const cols = Math.ceil(canvas.width / fontSize);
+      drops = Array.from({ length: cols }, () => Math.floor(Math.random() * (canvas.height / fontSize)));
+    }
+    initMatrix();
+    window.addEventListener("resize", initMatrix);
+
+    setInterval(() => {
+      ctx.fillStyle = "rgba(2, 4, 3, 0.12)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const fontSize = 14;
+      ctx.font = `bold ${fontSize}px "Courier New", monospace`;
+
+      for (let i = 0; i < drops.length; i++) {
+        const ch = matrixChars[Math.floor(Math.random() * matrixChars.length)];
+        const x = i * fontSize;
+        const y = drops[i] * fontSize;
+        ctx.fillStyle = i % 6 === 0 ? "#9effbe" : "#00ff55";
+        ctx.fillText(ch, x, y);
+
+        if (y > canvas.height && Math.random() > 0.96) {
+          drops[i] = 0;
+        } else {
+          drops[i]++;
+        }
+      }
+    }, 28);
+
+    // 2. الصوت المدموج: صوت حاد قوي + صوت إنذار
+    let audioCtx = null;
+    let masterGain = null;
+    let soundLoop = null;
+    let soundStarted = false;
+
+    function distortionCurve(amount = 4.5) {
+      const n = 256;
+      const curve = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = Math.tanh(amount * x);
+      }
+      return curve;
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return;
+        audioCtx = new AudioCtor();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playCombinedSharpAndAlarm() {
+      ensureAudio();
+      if (!audioCtx || audioCtx.state !== "running") return;
+
+      const now = audioCtx.currentTime;
+
+      // صوت حاد وقوي (Sawtooth + Distortion)
+      const sharpOsc = audioCtx.createOscillator();
+      const shaper = audioCtx.createWaveShaper();
+      const sharpGain = audioCtx.createGain();
+
+      sharpOsc.type = "sawtooth";
+      sharpOsc.frequency.setValueAtTime(1900 + Math.random() * 1500, now);
+      sharpOsc.frequency.exponentialRampToValueAtTime(850 + Math.random() * 2200, now + 0.11);
+
+      shaper.curve = distortionCurve(4.5);
+      sharpGain.gain.setValueAtTime(0.001, now);
+      sharpGain.gain.linearRampToValueAtTime(0.75, now + 0.008);
+      sharpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+      sharpOsc.connect(shaper);
+      shaper.connect(sharpGain);
+      sharpGain.connect(masterGain);
+
+      // صوت إنذار متردد (Square)
+      const alarmOsc = audioCtx.createOscillator();
+      const alarmGain = audioCtx.createGain();
+
+      alarmOsc.type = "square";
+      alarmOsc.frequency.setValueAtTime(780, now);
+      alarmOsc.frequency.linearRampToValueAtTime(1580, now + 0.06);
+      alarmOsc.frequency.linearRampToValueAtTime(780, now + 0.12);
+
+      alarmGain.gain.setValueAtTime(0.001, now);
+      alarmGain.gain.linearRampToValueAtTime(0.58, now + 0.01);
+      alarmGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+      alarmOsc.connect(alarmGain);
+      alarmGain.connect(masterGain);
+
+      sharpOsc.start(now);
+      sharpOsc.stop(now + 0.13);
+
+      alarmOsc.start(now);
+      alarmOsc.stop(now + 0.14);
+    }
+
+    function startAudioEngine() {
+      if (soundStarted) {
+        playCombinedSharpAndAlarm();
+        return;
+      }
+      soundStarted = true;
+      ensureAudio();
+      playCombinedSharpAndAlarm();
+      soundLoop = setInterval(playCombinedSharpAndAlarm, 145);
+    }
+
+    // 3. توليد سريع وتحرك سريع لنوافذ الرسائل الروسية (بدون بيانات شخصية)
+    const movingBoxes = [];
+    const maxActiveBoxes = 26;
+
+    function randIP() {
+      return `${randInt(1, 254)}.${randInt(0, 254)}.${randInt(0, 254)}.${randInt(1, 254)}`;
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function randHex(len) {
+      const hex = "0123456789ABCDEF";
+      let out = "";
+      for (let i = 0; i < len; i++) out += hex[randInt(0, hex.length - 1)];
+      return out;
+    }
+
+    function generateRussianTechPayload() {
+      const ip1 = randIP();
+      const ip2 = randIP();
+      const port = randInt(1024, 65535);
+      const code = randHex(10);
+      const stream = randHex(6);
+      const load = randInt(12, 99);
+      const ms = (Math.random() * 45 + 0.8).toFixed(1);
+
+      const formats = [
+        `[УЗЕЛ ${ip1}:${port}]\nКАНАЛ: 0x${stream}\nНАГРУЗКА: ${load}% | ОТКЛИК: ${ms} мс\nРЕЖИМ: СИНТЕТИЧЕСКИЙ ПОТОК`,
+        `[СИГНАЛ FSOCIETY // RU-PS]\nМАРШРУТ: ${ip1} => ${ip2}\nКОД ПАКЕТА: ${code}\nСОСТОЯНИЕ: АКТИВНЫЙ СКАН`,
+        `[ТЕЛЕМЕТРИЯ ИНТЕРФЕЙСА]\nСОКЕТ: ${ip2}:${port}\nФРЕЙМЫ: ${randInt(1200, 9900)} ед.\nСИГНАТУРА: #${randHex(8)}`,
+        `[КРИТИЧЕСКИЙ СИНТЕЗ]\nАДРЕС: ${ip1}\nПОРТ: ${port} | ПОТОК: ${load}%\nКЛЮЧ: ${code}`
+      ];
+
+      return formats[randInt(0, formats.length - 1)];
+    }
+
+    function createFastMessageBox() {
+      while (movingBoxes.length >= maxActiveBoxes) {
+        const oldest = movingBoxes.shift();
+        if (oldest && oldest.el && oldest.el.parentNode) {
+          oldest.el.remove();
+        }
+      }
+
+      const el = document.createElement("div");
+      el.className = "msg-box";
+      const boxW = 305;
+      const boxH = 128;
+
+      const x = randInt(0, Math.max(0, window.innerWidth - boxW));
+      const y = randInt(0, Math.max(0, window.innerHeight - boxH));
+
+      // سرعة حركة عالية بالبكسل لكل إطار
+      const speed = randInt(7, 15);
+      const angle = Math.random() * Math.PI * 2;
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed;
+
+      el.innerHTML = `
+        <div class="msg-head">
+          <span>FSOCIETY // ПОТОК #${randHex(4)}</span>
+          <button class="msg-x" onclick="this.closest('.msg-box').remove()">×</button>
+        </div>
+        <div class="msg-body">${generateRussianTechPayload()}</div>
+      `;
+
+      document.body.appendChild(el);
+      movingBoxes.push({ el, x, y, vx, vy, w: boxW, h: boxH });
+    }
+
+    // تحديث حركة النوافذ وتغيير نصوصها بسرعة
+    function animateBoxes() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      for (let i = movingBoxes.length - 1; i >= 0; i--) {
+        const item = movingBoxes[i];
+        if (!item.el.isConnected) {
+          movingBoxes.splice(i, 1);
+          continue;
+        }
+
+        item.x += item.vx;
+        item.y += item.vy;
+
+        if (item.x <= 0) {
+          item.x = 0;
+          item.vx = Math.abs(item.vx);
+        } else if (item.x + item.w >= vw) {
+          item.x = Math.max(0, vw - item.w);
+          item.vx = -Math.abs(item.vx);
+        }
+
+        if (item.y <= 0) {
+          item.y = 0;
+          item.vy = Math.abs(item.vy);
+        } else if (item.y + item.h >= vh) {
+          item.y = Math.max(0, vh - item.h);
+          item.vy = -Math.abs(item.vy);
+        }
+
+        item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, 0)`;
+      }
+
+      requestAnimationFrame(animateBoxes);
+    }
+
+    // بدء التوليد السريع فوراً عند الفتح وتحديث النصوص باستمرار
+    document.getElementById("appRoot").classList.add("screen-jitter");
+    for (let i = 0; i < 8; i++) {
+      createFastMessageBox();
+    }
+    requestAnimationFrame(animateBoxes);
+
+    // توليد سريع جداً للنوافذ الجديدة
+    setInterval(createFastMessageBox, 210);
+
+    // تحديث محتوى النوافذ العشوائي بشكل متكرر
+    setInterval(() => {
+      movingBoxes.forEach((item, idx) => {
+        if (idx % 2 === 0 && item.el.isConnected) {
+          const bodyEl = item.el.querySelector(".msg-body");
+          if (bodyEl) {
+            bodyEl.textContent = generateRussianTechPayload();
+          }
+        }
+      });
+    }, 320);
+
+    // تشغيل الصوت المدموج لحظة أول تفاعل في الصفحة
+    ["pointerdown", "keydown", "touchstart"].forEach((evt) => {
+      window.addEventListener(evt, () => {
+        startAudioEngine();
+      });
+    });
+  </script>
+</body>
+</html>
